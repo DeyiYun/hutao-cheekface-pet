@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#1f1f23" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="胡桃桌寵" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="assets/icons/icon-192.png" />
+  <link rel="icon" type="image/png" href="assets/icons/icon-64.png" />
+  <title>胡桃 Q 版待機動畫 — 嘟嘟臉桌寵預覽</title>
+  <script>
+    if (new URLSearchParams(location.search).get("desktop") === "1") {
+      document.documentElement.classList.add("desktop-mode");
+    }
+  </script>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pixi.js/7.4.2/pixi.min.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body data-bg="dark">
+  <div id="stage-container">
+    <div id="canvas-wrap"></div>
+
+    <!-- Subtle top-left badge -->
+    <div class="hud-badge">
+      <span class="hud-dot"></span>
+      <span class="hud-title">Hutao Chibi Idle</span>
+      <span id="hud-state-label" class="hud-state">idle</span>
+      <span id="hud-fps" class="hud-fps">-- FPS</span>
+    </div>
+
+    <!-- Loading overlay -->
+    <div id="loading-overlay">
+      <div class="spinner"></div>
+      <p>正在載入圖層資源…</p>
+    </div>
+
+    <!-- Error overlay -->
+    <div id="error-overlay" class="hidden">
+      <h3>載入失敗</h3>
+      <p id="error-message"></p>
+      <small>請確認透過本機 HTTP 伺服器開啟此頁面（而非直接雙擊 file://）。</small>
+    </div>
+  </div>
+
+  <!-- Right collapsible debug panel (collapsed by default) -->
+  <aside id="debug-panel" class="panel collapsed" aria-label="Debug 參數面板">
+    <button id="panel-toggle" class="panel-toggle" type="button" title="收合 / 展開參數面板">
+      <span class="toggle-icon">▸</span>
+      <span class="toggle-text">參數面板</span>
+    </button>
+
+    <div class="panel-body">
+      <header class="panel-header">
+        <h1>Debug 參數面板</h1>
+        <p class="subtitle">即時對照 Ner_Default_Idle_1.mp4 微調</p>
+      </header>
+
+      <!-- State Switcher -->
+      <section class="panel-section">
+        <div class="section-title">角色狀態切換 <span class="hint-key">(1 / 2 / 3)</span></div>
+        <div class="btn-group" role="group" aria-label="角色狀態">
+          <button type="button" class="state-btn active" data-state="idle">待機 (idle)</button>
+          <button type="button" class="state-btn" data-state="pull">捏臉中 (pull)</button>
+          <button type="button" class="state-btn" data-state="pull_end">放開 (pull_end)</button>
+        </div>
+        <div class="inline-actions">
+          <button type="button" id="btn-blink" class="mini-btn">立即眨眼 (Space)</button>
+          <button type="button" id="btn-pause" class="mini-btn">暫停 / 繼續</button>
+        </div>
+      </section>
+
+      <!-- Breathing -->
+      <section class="panel-section">
+        <div class="section-title">呼吸起伏 (Breathing)</div>
+
+        <label class="control">
+          <span class="control-head">
+            <span>呼吸週期</span>
+            <output id="val-breathPeriod">2.70 s</output>
+          </span>
+          <input id="ctrl-breathPeriod" type="range" min="1.5" max="5.0" step="0.05" value="2.70" />
+        </label>
+
+        <label class="control">
+          <span class="control-head">
+            <span>呼吸伸縮幅度</span>
+            <output id="val-breathAmp">1.8 %</output>
+          </span>
+          <input id="ctrl-breathAmp" type="range" min="0" max="0.06" step="0.001" value="0.018" />
+        </label>
+      </section>
+
+      <!-- Head -->
+      <section class="panel-section">
+        <div class="section-title">頭部動態 (Head Motion)</div>
+
+        <label class="control">
+          <span class="control-head">
+            <span>頭部微擺幅度</span>
+            <output id="val-headSwayDeg">1.20°</output>
+          </span>
+          <input id="ctrl-headSwayDeg" type="range" min="0" max="5.0" step="0.05" value="1.2" />
+        </label>
+
+        <label class="control">
+          <span class="control-head">
+            <span>頭部上下沉浮</span>
+            <output id="val-headBobPx">6 px</output>
+          </span>
+          <input id="ctrl-headBobPx" type="range" min="0" max="22" step="0.5" value="6" />
+        </label>
+      </section>
+
+      <!-- Blink -->
+      <section class="panel-section">
+        <div class="section-title">自然眨眼 (Blink)</div>
+
+        <label class="control">
+          <span class="control-head">
+            <span>平均眨眼間隔</span>
+            <output id="val-blinkInterval">3.4 s</output>
+          </span>
+          <input id="ctrl-blinkInterval" type="range" min="1.2" max="7.0" step="0.1" value="3.4" />
+        </label>
+
+        <label class="control">
+          <span class="control-head">
+            <span>閉眼持續時間</span>
+            <output id="val-blinkDuration">0.16 s</output>
+          </span>
+          <input id="ctrl-blinkDuration" type="range" min="0.08" max="0.35" step="0.01" value="0.16" />
+        </label>
+
+        <label class="toggle-row">
+          <input id="ctrl-autoBlink" type="checkbox" checked />
+          <span>自動眨眼（含 ±30% 隨機浮動）</span>
+        </label>
+      </section>
+
+      <!-- Hair & Accessory Spring Physics -->
+      <section class="panel-section">
+        <div class="section-title">髮絲與配件物理 (Spring Physics)</div>
+
+        <label class="control">
+          <span class="control-head">
+            <span>髮絲彈性 (Stiffness)</span>
+            <output id="val-hairStiffness">58</output>
+          </span>
+          <input id="ctrl-hairStiffness" type="range" min="15" max="180" step="1" value="58" />
+        </label>
+
+        <label class="control">
+          <span class="control-head">
+            <span>髮絲阻尼 (Damping)</span>
+            <output id="val-hairDamping">6.8</output>
+          </span>
+          <input id="ctrl-hairDamping" type="range" min="1.5" max="22" step="0.1" value="6.8" />
+        </label>
+
+        <label class="control">
+          <span class="control-head">
+            <span>飄移慣性倍率</span>
+            <output id="val-swayGain">1.00×</output>
+          </span>
+          <input id="ctrl-swayGain" type="range" min="0" max="2.5" step="0.05" value="1.0" />
+        </label>
+
+        <label class="control">
+          <span class="control-head">
+            <span>帽飾彈性倍率</span>
+            <output id="val-hatBounce">1.00×</output>
+          </span>
+          <input id="ctrl-hatBounce" type="range" min="0" max="2.2" step="0.05" value="1.0" />
+        </label>
+      </section>
+
+      <!-- Cheek Pull Interaction -->
+      <section class="panel-section">
+        <div class="section-title">捏臉互動物理 (Cheek Pull)</div>
+
+        <label class="control">
+          <span class="control-head">
+            <span>最大拉扯距離</span>
+            <output id="val-maxPullDist">240 px</output>
+          </span>
+          <input id="ctrl-maxPullDist" type="range" min="80" max="380" step="5" value="240" />
+        </label>
+
+        <label class="control">
+          <span class="control-head">
+            <span>變形影響半徑</span>
+            <output id="val-deformRadius">250 px</output>
+          </span>
+          <input id="ctrl-deformRadius" type="range" min="120" max="420" step="5" value="250" />
+        </label>
+
+        <label class="control">
+          <span class="control-head">
+            <span>頭部跟隨傾斜</span>
+            <output id="val-pullHeadTiltDeg">4.5°</output>
+          </span>
+          <input id="ctrl-pullHeadTiltDeg" type="range" min="0" max="12" step="0.2" value="4.5" />
+        </label>
+
+        <label class="control">
+          <span class="control-head">
+            <span>五官跟隨比例</span>
+            <output id="val-faceFollowRatio">28 %</output>
+          </span>
+          <input id="ctrl-faceFollowRatio" type="range" min="0" max="0.6" step="0.01" value="0.28" />
+        </label>
+
+        <label class="control">
+          <span class="control-head">
+            <span>回彈剛性 (Stiffness)</span>
+            <output id="val-reboundStiffness">220</output>
+          </span>
+          <input id="ctrl-reboundStiffness" type="range" min="60" max="500" step="5" value="220" />
+        </label>
+
+        <label class="control">
+          <span class="control-head">
+            <span>回彈阻尼 (Damping)</span>
+            <output id="val-reboundDamping">9.5</output>
+          </span>
+          <input id="ctrl-reboundDamping" type="range" min="3" max="28" step="0.5" value="9.5" />
+        </label>
+
+        <label class="control">
+          <span class="control-head">
+            <span>反應維持秒數</span>
+            <output id="val-reactionDuration">2.5 s</output>
+          </span>
+          <input id="ctrl-reactionDuration" type="range" min="0.5" max="6.0" step="0.1" value="2.5" />
+        </label>
+
+        <label class="toggle-row">
+          <input id="ctrl-showHitbox" type="checkbox" />
+          <span>顯示臉頰 Hitbox 範圍</span>
+        </label>
+      </section>
+
+      <!-- Display Options -->
+      <section class="panel-section">
+        <div class="section-title">顯示選項</div>
+        <div class="btn-group small" role="group" aria-label="背景模式">
+          <button type="button" class="bg-btn active" data-bg="dark">深色</button>
+          <button type="button" class="bg-btn" data-bg="checker">透明格紋</button>
+          <button type="button" class="bg-btn" data-bg="cream">淺色</button>
+        </div>
+        <label class="toggle-row">
+          <input id="ctrl-showShadow" type="checkbox" checked />
+          <span>顯示腳底接觸陰影</span>
+        </label>
+        <label class="toggle-row">
+          <input id="ctrl-showPivots" type="checkbox" />
+          <span>顯示錨點 / 骨骼輔助線</span>
+        </label>
+      </section>
+
+      <!-- Actions -->
+      <section class="panel-section footer-actions">
+        <button type="button" id="btn-reset" class="action-btn">重設預設值</button>
+        <button type="button" id="btn-export" class="action-btn primary">匯出參數 JSON</button>
+      </section>
+      <div class="inline-actions" style="margin-top: -6px;">
+        <button type="button" id="btn-copy" class="mini-btn" style="grid-column: span 2;">複製目前參數至剪貼簿</button>
+      </div>
+      <p id="copy-toast" class="toast hidden">已複製目前參數 JSON！</p>
+    </div>
+  </aside>
+</body>
+</html>
