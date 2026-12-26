@@ -1,0 +1,14 @@
+{
+  "name": "hutao-cheekface-pet",
+  "version": "1.0.0",
+  "description": "胡桃嘟嘟臉互動桌面寵物 (Electron + Web PWA)",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "author": "Deyi Yun",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^33.2.0"
+  }
+}
