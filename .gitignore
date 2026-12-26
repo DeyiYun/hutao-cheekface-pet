@@ -1,0 +1,8 @@
+node_modules/
+.DS_Store
+Thumbs.db
+*.log
+# Large source / reference files (already exported to assets/)
+Ner_Default_Idle_1.mp4
+ref_pull_*.mp4
+hutaoPSD.psd
